@@ -1,3 +1,4 @@
+
 import { Request, Response, NextFunction } from 'express';
 import { AppError, ValidationError } from '../utils/errors';
 import { logger } from '../utils/logger';
@@ -19,26 +20,21 @@ export const errorHandler = (
         errorCode = err.errorCode;
         message = err.message;
         isOperational = err.isOperational;
-        
+
         if (err instanceof ValidationError) {
             details = err.details;
         }
-    } 
-    else if (err.name === 'QueryFailedError') {
+    } else if (err.name === 'QueryFailedError') {
         statusCode = 400;
         errorCode = 'DATABASE_ERROR';
         message = 'Database operation failed';
-        logger.error('Database error:', err);
-    }
-    else if (err instanceof SyntaxError && 'body' in err) {
+    } else if (err instanceof SyntaxError && 'body' in err) {
         statusCode = 400;
         errorCode = 'INVALID_JSON';
         message = 'Invalid JSON in request body';
     }
-    else {
-        logger.error('Unexpected error:', err);
-    }
 
+    // Log errors internally, never expose stack traces in production.
     if (isOperational) {
         logger.warn(`Operational error: ${message}`, {
             errorCode,
@@ -59,7 +55,9 @@ export const errorHandler = (
             code: errorCode,
             message,
             ...(details && { details }),
-            ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+            ...(process.env.NODE_ENV === 'development' && {
+                stack: err.stack,
+            }),
         },
     });
 };

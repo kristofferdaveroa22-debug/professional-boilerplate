@@ -1,3 +1,4 @@
+
 import * as dotenv from 'dotenv';
 import Joi from 'joi';
 
@@ -7,42 +8,58 @@ const envSchema = Joi.object({
     NODE_ENV: Joi.string()
         .valid('development', 'production', 'test')
         .default('development'),
+
     PORT: Joi.number().default(3000),
+
+    // Database configuration
     DB_HOST: Joi.string().required(),
     DB_PORT: Joi.number().default(3306),
     DB_USERNAME: Joi.string().required(),
     DB_PASSWORD: Joi.string().required(),
     DB_DATABASE: Joi.string().required(),
 
-    FRONTEND_URL: Joi.string().uri().default('http://localhost:4200'),
-    
+    // SSL for cloud databases
+    DB_SSL: Joi.boolean()
+        .truthy('true')
+        .falsy('false')
+        .default(false),
+
+    // Frontend URL
+    FRONTEND_URL: Joi.string()
+        .uri()
+        .required(),
+
+    // JWT configuration
     JWT_SECRET: Joi.string().min(64).required(),
     JWT_EXPIRES_IN: Joi.string().default('1d'),
 
-    // Email configuration
-   SMTP_HOST: Joi.string().required(),
-   SMTP_PORT: Joi.number().default(587),
-   SMTP_USER: Joi.string().required(),
-   SMTP_PASS: Joi.string().required(),
-   EMAIL_FROM: Joi.string().email().required(),
-
+    // Brevo SMTP configuration
+    SMTP_HOST: Joi.string().default('smtp-relay.brevo.com'),
+    SMTP_PORT: Joi.number().default(587),
+    SMTP_USER: Joi.string().required(),
+    SMTP_PASS: Joi.string().required(),
+    EMAIL_FROM: Joi.string().email().required(),
 
 }).unknown();
 
-const { value: env, error } = envSchema.prefs({ 
-    errors: { label: 'key' } 
+const { value: env, error } = envSchema.prefs({
+    errors: { label: 'key' },
+    convert: true,
 }).validate(process.env);
 
 if (error) {
-    throw new Error(`❌ Environment validation error: ${error.message}`);
+    throw new Error(
+        `❌ Environment validation error: ${error.message}`
+    );
 }
-
 
 export const config = {
     env: env.NODE_ENV,
+
     isDev: env.NODE_ENV === 'development',
     isProd: env.NODE_ENV === 'production',
     isTest: env.NODE_ENV === 'test',
+
     port: env.PORT,
 
     db: {
@@ -51,6 +68,7 @@ export const config = {
         username: env.DB_USERNAME,
         password: env.DB_PASSWORD,
         database: env.DB_DATABASE,
+        ssl: env.DB_SSL,
     },
 
     frontendUrl: env.FRONTEND_URL,
@@ -60,7 +78,7 @@ export const config = {
         expiresIn: env.JWT_EXPIRES_IN,
     },
 
-    // Email configuration
+    // Brevo email configuration
     email: {
         host: env.SMTP_HOST,
         port: env.SMTP_PORT,
@@ -69,6 +87,3 @@ export const config = {
         from: env.EMAIL_FROM,
     },
 };
-
-
-

@@ -1,5 +1,8 @@
+
 import 'reflect-metadata';
 import express from 'express';
+import compression from 'compression';
+
 import { config } from './config/env';
 import { AppDataSource } from './config/data-source';
 import { logger } from './utils/logger';
@@ -17,13 +20,21 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { userRoutes } from './routes/userRoutes';
 import { healthRoutes } from './routes/healthRoutes';
 import { authRoutes } from './routes/authRoutes';
+import { taskRoutes } from './routes/taskRoutes';
 
 const app = express();
 
-// Security middleware
+console.log('DEBUG NODE_ENV:', process.env.NODE_ENV);
+console.log('DEBUG CONFIG ENV:', config.env);
+console.log('DEBUG IS PRODUCTION:', config.isProd);
+
+// Trust proxy (required for deployment platforms)
 app.set('trust proxy', 1);
+
+// Security and performance middleware
 app.use(helmetMiddleware);
 app.use(corsMiddleware);
+app.use(compression());
 
 // Request parsing
 app.use(express.json({ limit: '10kb' }));
@@ -37,28 +48,46 @@ app.use(requestLoggingMiddleware);
 app.use('/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/tasks', taskRoutes);
 
-// Error handling
+// Error handling (keep these last)
 app.use(notFoundHandler);
 app.use(errorHandler);
 
 const startServer = async () => {
     try {
-        // Connect to database
+        console.log('DEBUG: Starting database connection...');
+
         await AppDataSource.initialize();
+
+        console.log('DEBUG: Database initialized successfully');
         logger.info('Database connected successfully');
 
         // Run migrations in production
         if (config.isProd) {
+            console.log('DEBUG: Running production migrations...');
+
             await AppDataSource.runMigrations();
+
+            console.log('DEBUG: Migrations completed successfully');
             logger.info('Migrations executed');
         }
 
         // Start server
+        console.log('DEBUG: About to start Express server...');
+        console.log('DEBUG: Configured port:', config.port);
+
         const server = app.listen(config.port, () => {
+            console.log(`SUCCESS: Server running on port ${config.port}`);
+            console.log(`SUCCESS: Healthcheck: http://localhost:${config.port}/health`);
+
             logger.info(`Server running on port ${config.port}`);
             logger.info(`Environment: ${config.env}`);
             logger.info(`Healthcheck: http://localhost:${config.port}/health`);
+        });
+
+        server.on('error', (error) => {
+            console.error('SERVER LISTEN ERROR:', error);
         });
 
         // Graceful shutdown
@@ -66,14 +95,21 @@ const startServer = async () => {
             logger.info(`${signal} received. Starting graceful shutdown...`);
 
             server.close(async () => {
-                logger.info('HTTP server closed');
+                try {
+                    logger.info('HTTP server closed');
 
-                await AppDataSource.destroy();
+                    if (AppDataSource.isInitialized) {
+                        await AppDataSource.destroy();
+                    }
 
-                logger.info('Database connection closed');
-                logger.info('Graceful shutdown complete');
+                    logger.info('Database connection closed');
+                    logger.info('Graceful shutdown complete');
 
-                process.exit(0);
+                    process.exit(0);
+                } catch (error) {
+                    logger.error('Error during graceful shutdown:', error);
+                    process.exit(1);
+                }
             });
 
             setTimeout(() => {
@@ -86,6 +122,7 @@ const startServer = async () => {
         process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
     } catch (error) {
+        console.error('DEBUG STARTUP ERROR:', error);
         logger.error('Failed to start server:', error);
         process.exit(1);
     }

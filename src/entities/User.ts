@@ -9,7 +9,6 @@ import {
 
 
 @Entity('users')
-@Index ('emails')
 @Index(['verificationToken'], { unique: true })
 @Index(['resetPasswordToken'], { unique: true })
 export class User {
@@ -31,6 +30,13 @@ export class User {
 
    @Column({ default: true })
    isActive!: boolean;
+
+   @Column({
+    type: 'varchar',
+    length: 20,
+    default: 'USER'
+   })
+   role!: 'ADMIN' | 'USER';
 
 
    // === EMAIL VERIFICATION FIELDS ===

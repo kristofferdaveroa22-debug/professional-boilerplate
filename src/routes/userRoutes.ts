@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { UserController } from '../controllers/userController';
 import { validate } from '../middleware/validate';
 import { authMiddleware } from '../middleware/auth';
+import { adminMiddleware } from '../middleware/adminMiddleware';
 import {
     createUserSchema,
     updateUserSchema,
@@ -13,13 +14,19 @@ import { asyncHandler } from '../utils/asyncHandler';
 
 export const userRoutes = Router();
 
-// Protect all user routes
-userRoutes.use(authMiddleware);
+// Require login and Admin privileges for user management
+userRoutes.use(authMiddleware, adminMiddleware);
 
 userRoutes.get(
     '/',
     validate(paginationQuerySchema, 'query'),
     asyncHandler(UserController.getAll)
+);
+
+// Dashboard statistics - keep before /:id
+userRoutes.get(
+    '/stats',
+    asyncHandler(UserController.getStatistics)
 );
 
 userRoutes.get(

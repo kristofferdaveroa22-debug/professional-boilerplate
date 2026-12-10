@@ -9,11 +9,32 @@ export const helmetMiddleware = helmet({
     crossOriginEmbedderPolicy: false,
 });
 
+// CORS configuration
+const allowedOrigins = config.isProd
+    ? [config.frontendUrl]
+    : [
+        config.frontendUrl,
+        'http://localhost:4200',
+        'http://localhost:3000',
+    ];
+
 export const corsMiddleware = cors({
-    origin: config.frontendUrl,
+    origin: (origin, callback) => {
+        // Allow requests without an Origin header
+        // (e.g. Postman and server-to-server requests)
+        if (!origin || allowedOrigins.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(new Error('Not allowed by CORS'));
+        }
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Requested-With',
+    ],
 });
 
 export const apiLimiter = rateLimit({

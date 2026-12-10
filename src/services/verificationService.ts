@@ -1,9 +1,10 @@
+
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { AppDataSource } from '../config/data-source';
 import { User } from '../entities/User';
 import { EmailService } from './emailService';
-import { BadRequestError,ConflictError } from '../utils/errors';
+import { BadRequestError, ConflictError } from '../utils/errors';
 import { createLogger } from '../utils/logger';
 
 console.log('BadRequestError import:', BadRequestError);
@@ -21,6 +22,81 @@ interface RegisterInput {
 }
 
 export class VerificationService {
+
+    /**
+     * Create a user through the admin panel and send verification email
+     */
+    static async createByAdmin(input: RegisterInput) {
+        const { name, email, password, age } = input;
+
+        const existing = await userRepository.findOne({
+            where: { email },
+        });
+
+        if (existing) {
+            throw new ConflictError('A user with this email already exists');
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        const verificationToken = crypto.randomBytes(32).toString('hex');
+
+        const verificationTokenExpiry = new Date(
+            Date.now() + 24 * 60 * 60 * 1000
+        );
+
+        const user = userRepository.create({
+            name,
+            email,
+            password: hashedPassword,
+            age,
+            isActive: true,
+            role: 'USER',
+            isVerified: false,
+            verificationToken,
+            verificationTokenExpiry,
+        });
+
+        const savedUser = await userRepository.save(user);
+
+        let emailSent = false;
+
+        try {
+            await EmailService.sendVerificationEmail(
+                email,
+                verificationToken
+            );
+
+            emailSent = true;
+
+            logger.info('Admin-created user verification email sent', {
+                userId: savedUser.id,
+                email,
+            });
+        } catch (error) {
+            logger.error('Failed to send admin-created user verification email', {
+                userId: savedUser.id,
+                email,
+                error,
+            });
+        }
+
+        return {
+            user: {
+                id: savedUser.id,
+                name: savedUser.name,
+                email: savedUser.email,
+                age: savedUser.age,
+                role: savedUser.role,
+                isActive: savedUser.isActive,
+                isVerified: savedUser.isVerified,
+                createdAt: savedUser.createdAt,
+                updatedAt: savedUser.updatedAt,
+            },
+            emailSent,
+        };
+    }
+
     /**
      * Register new user and send verification email
      */
