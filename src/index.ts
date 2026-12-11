@@ -28,31 +28,55 @@ console.log('DEBUG NODE_ENV:', process.env.NODE_ENV);
 console.log('DEBUG CONFIG ENV:', config.env);
 console.log('DEBUG IS PRODUCTION:', config.isProd);
 
-// Trust proxy (required for deployment platforms)
+// Trust proxy (required for Render)
 app.set('trust proxy', 1);
 
-// Security and performance middleware
+// ==========================================
+// SECURITY AND CORS CONFIGURATION
+// ==========================================
+
+// Security headers
 app.use(helmetMiddleware);
+
+// CORS - Allow deployed Vercel frontend and local development
 app.use(corsMiddleware);
+
+// Compression
 app.use(compression());
 
-// Request parsing
+// ==========================================
+// REQUEST PARSING
+// ==========================================
+
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// API middleware
+// ==========================================
+// API MIDDLEWARE
+// ==========================================
+
 app.use('/api/', apiLimiter);
 app.use(requestLoggingMiddleware);
 
-// Register routes
+// ==========================================
+// REGISTER ROUTES
+// ==========================================
+
 app.use('/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/tasks', taskRoutes);
 
-// Error handling (keep these last)
+// ==========================================
+// ERROR HANDLING (KEEP LAST)
+// ==========================================
+
 app.use(notFoundHandler);
 app.use(errorHandler);
+
+// ==========================================
+// START SERVER
+// ==========================================
 
 const startServer = async () => {
     try {
