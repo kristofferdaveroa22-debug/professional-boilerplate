@@ -6,7 +6,24 @@ import { InternalError } from '../utils/errors';
 
 const logger = createLogger('EmailService');
 
-// Create reusable Brevo SMTP transporter
+// ==========================================
+// FRONTEND URL CONFIGURATION
+// ==========================================
+
+// Production uses the deployed Vercel frontend.
+// Development uses the local Angular frontend.
+const frontendBaseUrl = (
+  config.isProd
+    ? 'https://auth-frontend-theta-ashen.vercel.app'
+    : config.frontendUrl
+).replace(/\/+$/, '');
+
+console.log('Email frontend URL:', frontendBaseUrl);
+
+// ==========================================
+// BREVO SMTP TRANSPORTER
+// ==========================================
+
 const transporter = nodemailer.createTransport({
   host: config.email.host,
   port: config.email.port,
@@ -20,12 +37,16 @@ const transporter = nodemailer.createTransport({
 // Verify SMTP connection on startup
 transporter.verify()
   .then(() => {
-    console.log('✅ Email service connected successfully');
+    console.log('Email service connected successfully');
   })
   .catch((error) => {
-    console.error('❌ Email service connection failed:', error);
+    console.error('Email service connection failed:', error);
     logger.error('SMTP connection verification failed', { error });
   });
+
+// ==========================================
+// EMAIL SERVICE
+// ==========================================
 
 export class EmailService {
 
@@ -33,16 +54,29 @@ export class EmailService {
    * Send verification email
    */
   static async sendVerificationEmail(email: string, token: string) {
+
     const verificationLink =
-      `${config.frontendUrl}/verify-email?token=${token}`;
+      `${frontendBaseUrl}/verify-email?token=${encodeURIComponent(token)}`;
 
     const html = `
       <!DOCTYPE html>
       <html>
       <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <style>
-          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+          }
+
+          .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+          }
+
           .button {
             display: inline-block;
             padding: 12px 24px;
@@ -52,25 +86,43 @@ export class EmailService {
             border-radius: 5px;
             margin: 20px 0;
           }
-          .footer { margin-top: 30px; font-size: 12px; color: #666; }
+
+          .footer {
+            margin-top: 30px;
+            font-size: 12px;
+            color: #666;
+          }
         </style>
       </head>
+
       <body>
         <div class="container">
-          <h2>Welcome to Our App!</h2>
-          <p>Thank you for registering. Please verify your email address by clicking the button below:</p>
 
-          <a href="${verificationLink}" class="button">Verify Email Address</a>
+          <h2>Welcome to Our App!</h2>
+
+          <p>
+            Thank you for registering.
+            Please verify your email address by clicking the button below:
+          </p>
+
+          <a href="${verificationLink}" class="button">
+            Verify Email Address
+          </a>
 
           <p>Or copy and paste this link into your browser:</p>
-          <p style="word-break: break-all; font-size: 12px;">${verificationLink}</p>
+
+          <p style="word-break: break-all; font-size: 12px;">
+            ${verificationLink}
+          </p>
 
           <p><strong>This link will expire in 24 hours.</strong></p>
+
           <p>If you didn't create an account, please ignore this email.</p>
 
           <div class="footer">
             <p>This is an automated message. Please do not reply.</p>
           </div>
+
         </div>
       </body>
       </html>
@@ -87,16 +139,29 @@ export class EmailService {
    * Send password reset email
    */
   static async sendPasswordResetEmail(email: string, token: string) {
+
     const resetLink =
-      `${config.frontendUrl}/reset-password?token=${token}`;
+      `${frontendBaseUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
     const html = `
       <!DOCTYPE html>
       <html>
       <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <style>
-          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+          }
+
+          .container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+          }
+
           .button {
             display: inline-block;
             padding: 12px 24px;
@@ -106,27 +171,44 @@ export class EmailService {
             border-radius: 5px;
             margin: 20px 0;
           }
+
           .warning {
             background-color: #fff3cd;
             border-left: 4px solid #ffc107;
             padding: 10px;
             margin: 20px 0;
           }
-          .footer { margin-top: 30px; font-size: 12px; color: #666; }
+
+          .footer {
+            margin-top: 30px;
+            font-size: 12px;
+            color: #666;
+          }
         </style>
       </head>
+
       <body>
         <div class="container">
-          <h2>Password Reset Request</h2>
-          <p>We received a request to reset your password. Click the button below to create a new password:</p>
 
-          <a href="${resetLink}" class="button">Reset Password</a>
+          <h2>Password Reset Request</h2>
+
+          <p>
+            We received a request to reset your password.
+            Click the button below to create a new password:
+          </p>
+
+          <a href="${resetLink}" class="button">
+            Reset Password
+          </a>
 
           <p>Or copy and paste this link into your browser:</p>
-          <p style="word-break: break-all; font-size: 12px;">${resetLink}</p>
+
+          <p style="word-break: break-all; font-size: 12px;">
+            ${resetLink}
+          </p>
 
           <div class="warning">
-            <strong>⚠️ This link will expire in 1 hour.</strong>
+            <strong>This link will expire in 1 hour.</strong>
           </div>
 
           <p>If you didn't request a password reset, please ignore this email.</p>
@@ -134,6 +216,7 @@ export class EmailService {
           <div class="footer">
             <p>This is an automated message. Please do not reply.</p>
           </div>
+
         </div>
       </body>
       </html>
@@ -154,8 +237,9 @@ export class EmailService {
     subject: string;
     html: string;
   }) {
+
     try {
-      console.log(`📨 Sending email to: ${options.to}`);
+      console.log(`Sending email to: ${options.to}`);
 
       const info = await transporter.sendMail({
         from: `"Your App" <${config.email.from}>`,
@@ -164,15 +248,16 @@ export class EmailService {
         html: options.html,
       });
 
-      console.log('✅ Email sent successfully!');
+      console.log('Email sent successfully!');
       console.log('Message ID:', info.messageId);
 
       // Display Ethereal preview URL only when using Ethereal
       if (config.email.host === 'smtp.ethereal.email') {
+
         const previewUrl = nodemailer.getTestMessageUrl(info);
 
         console.log('\n======================================');
-        console.log('📧 ETHEREAL EMAIL PREVIEW');
+        console.log('ETHEREAL EMAIL PREVIEW');
         console.log('======================================');
         console.log(previewUrl || 'Preview URL unavailable');
         console.log('======================================\n');
@@ -187,7 +272,8 @@ export class EmailService {
       return info;
 
     } catch (error) {
-      console.error('❌ FAILED TO SEND EMAIL:', error);
+
+      console.error('FAILED TO SEND EMAIL:', error);
 
       logger.error('Failed to send email', {
         to: options.to,
